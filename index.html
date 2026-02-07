@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Knight's Oath: Happy Propose Day</title>
+    <style>
+        body { margin: 0; background: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; font-family: 'Georgia', serif; }
+        #game-container { position: relative; border: 6px solid #1a252f; background: #0d0d0d; box-shadow: 0 0 60px rgba(231, 76, 60, 0.3); }
+        canvas { display: block; cursor: crosshair; }
+        
+        /* Celebration Text */
+        #celebration-text {
+            position: absolute; top: 15%; width: 100%; text-align: center;
+            opacity: 0; transition: opacity 2s; pointer-events: none;
+        }
+        .love-msg { color: #f1c40f; font-size: 42px; font-weight: bold; text-shadow: 0 0 20px #e74c3c; margin: 0; }
+        .propose-msg { color: #fff; font-size: 20px; letter-spacing: 5px; text-transform: uppercase; margin-top: 10px; }
+
+        #ui { position: absolute; top: 20px; left: 20px; color: #fff; pointer-events: none; z-index: 500; }
+        .bar-container { width: 220px; height: 10px; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 5px; overflow: hidden; }
+        #hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #c0392b, #ff4d4d); transition: 0.3s; }
+        
+        #controls-guide { position: absolute; top: 20px; right: 20px; color: #7f8c8d; font-size: 11px; text-align: right; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 5px; }
+        .key { color: #f1c40f; font-weight: bold; }
+
+        #boss-ui { display: none; position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); width: 70%; text-align: center; }
+        #boss-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4834d4, #be2edd); transition: 0.1s; }
+        
+        #dialogue-box {
+            position: absolute; bottom: 120px; width: 100%; text-align: center;
+            color: #f1c40f; font-size: 20px; font-style: italic; opacity: 0;
+            transition: opacity 2s; text-shadow: 2px 2px 10px #000; padding: 0 40px; box-sizing: border-box;
+        }
+        
+        #retry-btn {
+            display: none; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%);
+            padding: 15px 45px; background: #fff; color: #000; border: 2px solid #f1c40f;
+            cursor: pointer; font-family: 'Georgia'; font-size: 16px; font-weight: bold; z-index: 100;
+        }
+
+        /* AUDIO PLAYER */
+        .audio-player { position: fixed; bottom: 16px; right: 16px; background: rgba(0,0,0,0.6); border: 1px solid #f1c40f; padding: 8px 10px; border-radius: 8px; display:flex; gap:8px; align-items:center; z-index:200; }
+        .audio-player button { background: #f1c40f; color: #000; border: none; padding: 6px 10px; border-radius:6px; cursor:pointer; font-weight:bold; }
+        .audio-player button[aria-pressed="true"]{ box-shadow: 0 0 8px rgba(241,196,15,0.3); }
+
+        /* START OVERLAY */
+        #start-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); z-index: 300; }
+        .start-card { background: linear-gradient(180deg, #0d0d0d, #111); border: 2px solid #f1c40f; padding: 32px 40px; border-radius: 12px; text-align: center; color:#fff; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+        .start-card h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 2px; }
+        .start-card p { margin: 0 0 16px; color: #bdc3c7; }
+        .start-card button { background: #f1c40f; border: none; padding: 12px 22px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+
+        /* TOUCH CONTROLS & RESPONSIVE */
+        #touch-move-area { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; pointer-events: auto; }
+        #touch-controls { position: absolute; right: 12px; bottom: 12px; display:flex; flex-direction: column; gap: 12px; pointer-events: auto; z-index: 400; }
+        .touch-btn { background: #e74c3c; color: #fff; border: none; padding: 14px; border-radius: 50%; width: 64px; height: 64px; font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+        .touch-btn.secondary { background: #3498db; }
+
+        /* VIRTUAL JOYSTICK */
+        #joystick { position: absolute; left: 18px; bottom: 18px; width: 120px; height: 120px; z-index: 450; touch-action: none; }
+        #joystick .joystick-base { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 50%; background: rgba(255,255,255,0.04); border: 2px solid rgba(241,196,15,0.12); display:flex; align-items:center; justify-content:center; }
+        #joystick .joystick-thumb { width: 44px; height: 44px; border-radius: 50%; background: rgba(241,196,15,0.95); box-shadow: 0 6px 18px rgba(0,0,0,0.4); transform: translate(0,0); transition: transform 0.06s linear; }
+
+        /* INVENTORY */
+        #inventory { 
+            position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+            display:flex; gap:8px; align-items:center; justify-content:center; 
+            pointer-events: auto; z-index: 600; 
+        }
+        .inv-item { 
+            background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); 
+            color: #fff; padding: 6px 8px; border-radius: 8px; 
+            display:flex; flex-direction:column; align-items:center; 
+            cursor:pointer; min-width:60px; transition: transform 0.1s;
+        }
+        .inv-item .weap-icon { font-size: 20px; margin-bottom: 2px; }
+        .inv-item .weap-name { font-size: 10px; color: #bdc3c7; }
+        .inv-item .weap-ammo { font-weight: bold; font-size: 12px; margin-top: 2px; }
+        
+        .inv-item.selected { 
+            border-color: #f1c40f; box-shadow: 0 0 15px rgba(241,196,15,0.4); 
+            background: rgba(241,196,15,0.1); transform: scale(1.1) translateY(-5px);
+        }
+        
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); border-color: #e74c3c; }
+            70% { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0); border-color: #c0392b; }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); border-color: #e74c3c; }
+        }
+        .inv-item.low-ammo { animation: pulse-red 1s infinite; }
+
+        /* Make canvas adapt to smaller screens while preserving internal resolution */
+        #game-container { display: inline-block; }
+        canvas { max-width: 100%; height: auto; touch-action: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Background music: drop 'song.mp3' in this folder to use it -->
+    <div id="audio-player" class="audio-player">
+        <audio id="bgAudio" loop preload="auto">
+            <source src="song.mp3" type="audio/mpeg">
+            Your browser does not support audio. <a href="song.mp3">Download</a>
+        </audio>
+        <button id="bgPlay" aria-label="Play background music">Play</button>
+        <button id="bgPause" aria-label="Pause background music" style="display:none;">Pause</button>
+    </div>
+
+    <div id="start-overlay">
+        <div class="start-card">
+            <h1>Knight's Oath</h1>
+            <p>Press Start to begin your quest and the celebration music.</p>
+            <button id="startBtn">Start</button>
+        </div>
+    </div>
+
+    <div id="celebration-text">
+        <p class="love-msg">I LOVE YOU</p>
+        <p class="propose-msg">Happy Propose Day</p>
+    </div>
+
+    <div id="ui">
+        <div class="bar-container"><div id="hp-fill"></div></div>
+        <div id="score" style="margin-top:5px; color:#bdc3c7; font-size:12px;">Minions: 25 Remaining</div>
+    </div>
+
+    <div id="controls-guide">
+        <div><span class="key">W A S D</span> : Move | <span class="key">SPACE</span> : Dash</div>
+        <div><span class="key">MOUSE</span> : Attack | <span class="key">1-3</span> : Weapons</div>
+    </div>
+
+    <div id="inventory" aria-hidden="false"></div>
+
+    <div id="boss-ui">
+        <div style="color: #be2edd; font-size: 10px; letter-spacing: 5px; margin-bottom: 5px;">THE ABOMINATION</div>
+        <div class="bar-container" style="width: 100%;"><div id="boss-hp-fill"></div></div>
+    </div>
+
+    <div id="dialogue-box"></div>
+    <button id="retry-btn" onclick="resetGame()">REPLAY STORY</button>
+    <canvas id="gameCanvas"></canvas>
+    <!-- Mobile touch areas: left half to move, buttons to attack/dash on the right -->
+    <div id="touch-move-area" aria-hidden="true"></div>
+
+    <!-- Virtual joystick for movement -->
+    <div id="joystick" aria-hidden="true">
+        <div class="joystick-base"><div class="joystick-thumb"></div></div>
+    </div>
+
+    <div id="touch-controls" aria-hidden="true">
+        <button id="dashBtn" class="touch-btn secondary">Dash</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const retryBtn = document.getElementById('retry-btn');
+const diagBox = document.getElementById('dialogue-box');
+const celebText = document.getElementById('celebration-text');
+const bossUI = document.getElementById('boss-ui');
+canvas.width = 800; canvas.height = 600;
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let musicInterval;
+
+function playSfx(f, t, d, v) {
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+    o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+    g.gain.setValueAtTime(v, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + d);
+}
+
+function startMusic() {
+    if (musicInterval) clearInterval(musicInterval);
+    musicInterval = setInterval(() => {
+        if (!gameActive || gameWon) return;
+        playSfx(boss ? 120 : 100, 'sawtooth', 0.2, 0.01);
+    }, boss ? 250 : 500);
+}
+
+let player, zombies, bullets, boss, kills, gameActive, gameWon, keys, weapon, drops, hearts, particles, screenShake;
+
+// Weapons inventory
+let weapons = [
+    { id: 1, name: 'Pistol', ammo: 50, max: 999, icon: '🔫', cost: 1 },
+    { id: 2, name: 'Shotgun', ammo: 12, max: 60, icon: '🧨', cost: 3 },
+    { id: 3, name: 'Laser', ammo: 8, max: 30, icon: '🔆', cost: 1 }
+];
+
+function renderInventory(){
+    const inv = document.getElementById('inventory'); if(!inv) return; inv.innerHTML = '';
+    weapons.forEach(w => {
+        const b = document.createElement('button'); b.className = 'inv-item';
+        if(weapon === w.id) b.classList.add('selected');
+        if(w.max < 900 && w.ammo <= w.cost * 3) b.classList.add('low-ammo');
+        b.innerHTML = `<div class="weap-icon">${w.icon}</div><div class="weap-name">${w.name}</div><div class="weap-ammo">${w.ammo}</div>`;
+        b.onclick = (e) => { e.stopPropagation(); selectWeapon(w.id); };
+        b.ontouchstart = (e) => { e.stopPropagation(); e.preventDefault(); selectWeapon(w.id); };
+        inv.appendChild(b);
+    });
+}
+
+function selectWeapon(id){ weapon = id; renderInventory(); playSfx(900, 'sine', 0.08, 0.02); }
+
+function addAmmoToWeapon(id, amount){ const w = weapons.find(x=>x.id===id); if(!w) return; w.ammo = Math.min(w.max, w.ammo + amount); renderInventory(); playSfx(1000, 'sine', 0.06, 0.02); }
+
+function resetGame() {
+    player = { x: 400, y: 300, hp: 100, speed: 4, dash: 0, shield: false };
+    zombies = []; bullets = []; boss = null; kills = 0; drops = []; hearts = []; particles = []; screenShake = 0;
+    gameActive = true; gameWon = false; keys = {}; weapon = 1;
+    retryBtn.style.display = 'none';
+    retryBtn.style.top = "45%";
+    diagBox.style.opacity = '0';
+    diagBox.style.bottom = "120px";
+    diagBox.style.top = "auto";
+    diagBox.style.transform = "none";
+    diagBox.style.fontSize = "20px";
+    diagBox.style.lineHeight = "normal";
+    diagBox.style.background = "transparent";
+    diagBox.style.padding = "0 40px";
+    diagBox.style.width = "100%";
+    diagBox.style.left = "0";
+    diagBox.style.border = "none";
+    celebText.style.opacity = '0';
+    bossUI.style.display = 'none';
+    document.getElementById('hp-fill').style.width = "100%";
+    document.getElementById('score').innerText = `Minions: 25 Remaining`;
+    // ensure weapons reset if needed
+    weapons = [
+        { id: 1, name: 'Pistol', ammo: 50, max: 999, icon: '🔫', cost: 1 },
+        { id: 2, name: 'Shotgun', ammo: 12, max: 60, icon: '🧨', cost: 3 },
+        { id: 3, name: 'Laser', ammo: 8, max: 30, icon: '🔆', cost: 1 }
+    ];
+    weapon = 1;
+    renderInventory();
+    startMusic();
+}
+
+window.onkeydown = (e) => {
+    keys[e.key.toLowerCase()] = true;
+    if(['1','2','3'].includes(e.key)) weapon = parseInt(e.key);
+    if(e.key === ' ' && player.dash <= -5) { player.dash = 15; playSfx(700, 'sine', 0.2, 0.05); }
+};
+window.onkeyup = (e) => keys[e.key.toLowerCase()] = false;
+window.onmousemove = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const cx = e.clientX - r.left; const cy = e.clientY - r.top;
+    mouse.x = (cx / r.width) * 800;
+    mouse.y = (cy / r.height) * 600;
+};
+window.onmousedown = () => { if(gameActive && !gameWon) fire(); };
+let mouse = { x: 0, y: 0 };
+
+function fire(autoAim = false) {
+    const w = weapons.find(x=>x.id===weapon);
+    if(!w || w.ammo <= 0) { playSfx(120, 'square', 0.08, 0.02); return; }
+    if(w.ammo < w.cost) { playSfx(120, 'square', 0.08, 0.02); return; }
+    w.ammo -= w.cost; renderInventory();
+
+    let a = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+    if (autoAim) {
+        let target = null, minDst = Infinity;
+        const targets = boss ? [boss, ...zombies] : zombies;
+        targets.forEach(t => {
+            const d = Math.hypot(t.x - player.x, t.y - player.y);
+            if(d < minDst) { minDst = d; target = t; }
+        });
+        if(target) a = Math.atan2(target.y - player.y, target.x - player.x);
+    }
+
+    if(weapon === 1) spawnBullet(player.x, player.y, a, 12, 6, "#fff", 15);
+    else if(weapon === 2) [-0.15, 0, 0.15].forEach(ang => spawnBullet(player.x, player.y, a + ang, 10, 5, "#f1c40f", 8));
+    else spawnBullet(player.x, player.y, a, 5, 22, "#00d2d3", 60);
+    playSfx(400, 'sine', 0.1, 0.02);
+}
+
+function spawnBullet(x, y, a, s, sz, c, d) {
+    bullets.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, size: sz, color: c, dmg: d });
+}
+
+function spawnParticles(x, y, amount, color) {
+    for (let i = 0; i < amount; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 5,
+            vy: (Math.random() - 0.5) * 5,
+            life: Math.random() * 40 + 20,
+            size: Math.random() * 3 + 1,
+            color: color
+        });
+    }
+}
+
+function update() {
+    if (!gameActive) return;
+    if (screenShake > 0) screenShake--;
+    if (gameWon) {
+        let dx = 400 - player.x, dy = 395 - player.y;
+        if(Math.hypot(dx, dy) > 5) { player.x += dx * 0.05; player.y += dy * 0.05; }
+        else {
+            if(retryBtn.style.display !== 'block') {
+                diagBox.style.opacity = '1';
+                celebText.style.opacity = '1';
+                diagBox.innerHTML = `It’s kinda crazy how it’s only been a few months since I met you, but you already mean so much to me. Being with you feels easy and right.<br><br>
+I’m really grateful for you for the way you are, the way you care, and how you make even normal days better. I feel lucky to have you, honestly.<br><br>
+I don’t know everything about the future, but I do know I want you in it. I want to grow with you, support you, and be there for you. And yes u deserve every single bit of me, if u don't i dont know who would.`;
+                
+                diagBox.style.bottom = "auto";
+                diagBox.style.top = "50%";
+                diagBox.style.transform = "translateY(-55%)";
+                diagBox.style.fontSize = "16px";
+                diagBox.style.lineHeight = "1.4";
+                diagBox.style.background = "rgba(0,0,0,0.85)";
+                diagBox.style.padding = "25px";
+                diagBox.style.borderRadius = "15px";
+                diagBox.style.width = "90%";
+                diagBox.style.left = "5%";
+                diagBox.style.border = "1px solid #f1c40f";
+                
+                retryBtn.style.display = 'block';
+                retryBtn.style.top = "90%";
+            }
+            if(Math.random() < 0.2) hearts.push({x: Math.random()*800, y: 620, v: Math.random()*3+2, size: Math.random()*15+10, life: 200});
+        }
+        hearts.forEach((h, i) => { h.y -= h.v; if(h.y < -50) hearts.splice(i, 1); });
+        return;
+    }
+
+    let s = (player.dash > 0) ? player.speed * 2.5 : player.speed;
+    // joystick takes top priority for smooth analog movement
+    if (joystickActive) {
+        player.x += joystickVector.x * s * 1.2; player.y += joystickVector.y * s * 1.2;
+    }
+    // touch movement (left-side drag) is an absolute target
+    else if (typeof touchMove !== 'undefined' && touchMove) {
+        let dx = touchMove.x - player.x, dy = touchMove.y - player.y;
+        let dist = Math.hypot(dx, dy);
+        if (dist > 4) { player.x += (dx/dist) * s; player.y += (dy/dist) * s; }
+    } else {
+        if (keys['w']) player.y -= s; if (keys['s']) player.y += s;
+        if (keys['a']) player.x -= s; if (keys['d']) player.x += s;
+    }
+    player.dash--;
+    player.x = Math.max(20, Math.min(780, player.x));
+    player.y = Math.max(20, Math.min(580, player.y));
+
+    particles.forEach((p, i) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.98; // friction
+        p.vy *= 0.98; // friction
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    });
+
+    drops.forEach((d, i) => {
+        if(Math.hypot(player.x - d.x, player.y - d.y) < 30) {
+            let pColor = '#fff';
+            if(d.type === 'heal') { player.hp = Math.min(100, player.hp + 40); document.getElementById('hp-fill').style.width = player.hp + "%"; pColor = '#ff4d4d'; }
+            else if(d.type === 'shield') { player.shield = true; pColor = '#3498db'; }
+            else if(d.type === 'ammo') { addAmmoToWeapon(d.weapon, d.amount); pColor = '#f1c40f'; }
+            
+            spawnParticles(d.x, d.y, 15, pColor);
+            drops.splice(i, 1);
+            playSfx(800, 'sine', 0.2, 0.1);
+        }
+    });
+
+    bullets.forEach((b, i) => { b.x += b.vx; b.y += b.vy; if(b.x < 0 || b.x > 800 || b.y < 0 || b.y > 600) bullets.splice(i, 1); });
+
+    let targets = boss ? [boss, ...zombies] : zombies;
+    targets.forEach((z, zi) => {
+        let d = Math.hypot(player.x - z.x, player.y - z.y);
+        z.x += ((player.x - z.x)/d)*(z.isBoss ? 2.0 : 2.8); z.y += ((player.y - z.y)/d)*(z.isBoss ? 2.0 : 2.8);
+
+        if (d < (z.isBoss ? 45 : 22) && player.dash <= 0) {
+            if(player.shield) { player.shield = false; player.dash = 20; playSfx(200, 'square', 0.2, 0.1); }
+            else { 
+                player.hp -= 0.8; 
+                document.getElementById('hp-fill').style.width = player.hp + "%"; 
+                screenShake = 12;
+                playSfx(180, 'sawtooth', 0.1, 0.15);
+            }
+            if (player.hp <= 0) { gameActive = false; retryBtn.style.display = 'block'; clearInterval(musicInterval); }
+        }
+
+        bullets.forEach((b, bi) => {
+            if (Math.hypot(z.x - b.x, z.y - b.y) < (z.isBoss ? 50 : 25)) {
+                z.hp -= b.dmg; bullets.splice(bi, 1);
+                if (z.hp <= 0) {
+                    const particleColor = z.isBoss ? "#be2edd" : "#27ae60";
+                    spawnParticles(z.x, z.y, z.isBoss ? 60 : 25, particleColor);
+                    playSfx(150, 'square', 0.2, 0.1);
+
+                    if(Math.random() < 0.5) {
+                        const r = Math.random();
+                        if(r < 0.35) drops.push({ x: z.x, y: z.y, type: Math.random() > 0.5 ? 'heal' : 'shield' });
+                        else {
+                            const wid = (Math.random() < 0.6) ? 1 : (Math.random() < 0.85 ? 2 : 3);
+                            const amt = (wid === 1) ? 10 : (wid === 2 ? 6 : 3);
+                            drops.push({ x: z.x, y: z.y, type: 'ammo', weapon: wid, amount: amt });
+                        }
+                    }
+                    if(z.isBoss) { boss = null; gameWon = true; bossUI.style.display = 'none'; clearInterval(musicInterval); }
+                    else { 
+                        zombies.splice(zombies.indexOf(z), 1); kills++; 
+                        document.getElementById('score').innerText = `Minions: ${25 - kills} Remaining`;
+                        if(kills === 25) { boss = { x: 400, y: -50, hp: 1500, maxHp: 1500, isBoss: true }; bossUI.style.display = 'block'; }
+                    }
+                } else if(z.isBoss) { document.getElementById('boss-hp-fill').style.width = (z.hp/z.maxHp)*100 + "%"; }
+            }
+        });
+    });
+}
+
+function drawKnight(x, y, scale = 1, kneeling = false) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    if(player.shield && !kneeling) { ctx.strokeStyle = "#3498db"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI*2); ctx.stroke(); }
+    ctx.fillStyle = "#c0392b"; ctx.fillRect(-15, kneeling ? 5 : -10, 20, 32); 
+    ctx.fillStyle = "#7f8c8d"; ctx.fillRect(-10, kneeling ? 0 : -20, 20, kneeling ? 18 : 35); 
+    ctx.fillStyle = "#bdc3c7"; ctx.fillRect(-10, -32, 20, 18);
+    ctx.fillStyle = "#000"; ctx.fillRect(-8, -25, 16, 4); 
+    ctx.fillStyle = "#3498db"; ctx.fillRect(-5, -24, 3, 2); ctx.fillRect(2, -24, 3, 2);
+    ctx.strokeStyle = "#f1c40f"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(10, kneeling ? 5 : 0); ctx.lineTo(25, kneeling ? 20 : -15); ctx.stroke();
+    ctx.restore();
+}
+
+function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+        const shakeAmount = screenShake * 0.7;
+        ctx.translate((Math.random() - 0.5) * shakeAmount, (Math.random() - 0.5) * shakeAmount);
+    }
+
+    ctx.fillStyle = "#0d0d0d"; ctx.fillRect(0,0,800,600);
+    ctx.strokeStyle = "#121212";
+    for(let i=0; i<800; i+=50) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,600); ctx.stroke(); }
+
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / 60);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+    });
+
+    if (gameWon) {
+        hearts.forEach(h => { ctx.fillStyle = "#e74c3c"; ctx.font = `${h.size}px Arial`; ctx.fillText("❤", h.x, h.y); });
+        ctx.fillStyle = "#ff79c6"; ctx.fillRect(390, 320, 20, 45); // Queen
+        ctx.font = "20px Arial"; ctx.fillText("👑", 389, 315);
+        drawKnight(player.x, player.y, 1, true);
+    } else {
+        drops.forEach(d => {
+            if(d.type === 'heal') { ctx.fillStyle = "#ff4d4d"; ctx.beginPath(); ctx.arc(d.x, d.y, 8, 0, Math.PI*2); ctx.fill(); }
+            else if(d.type === 'shield') { ctx.fillStyle = "#3498db"; ctx.beginPath(); ctx.arc(d.x, d.y, 8, 0, Math.PI*2); ctx.fill(); }
+            else if(d.type === 'ammo') { ctx.font = '16px Arial'; ctx.fillText('🔋', d.x-8, d.y+6); }
+        });
+        bullets.forEach(b => { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.size/2, 0, Math.PI*2); ctx.fill(); });
+        zombies.forEach(z => {
+            ctx.fillStyle = "#27ae60"; ctx.fillRect(z.x-12, z.y-20, 24, 40);
+            ctx.fillStyle = "#ff0000"; ctx.fillRect(z.x-4, z.y-17, 2, 2); ctx.fillRect(z.x+2, z.y-17, 2, 2);
+        });
+        if(boss) {
+            ctx.fillStyle = "#4a235a"; ctx.fillRect(boss.x-30, boss.y-55, 60, 110);
+            ctx.fillStyle = "#ff0000"; ctx.fillRect(boss.x-8, boss.y-34, 4, 4); ctx.fillRect(boss.x+4, boss.y-34, 4, 4);
+        }
+        drawKnight(player.x, player.y);
+    }
+
+    // Game Over Overlay
+    if (!gameActive && !gameWon) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+        ctx.fillRect(0, 0, 800, 600);
+        ctx.fillStyle = "#e74c3c";
+        ctx.font = "bold 50px Georgia";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", 400, 220);
+    }
+
+    ctx.restore();
+}
+
+function spawn() { if (gameActive && !boss && kills < 25 && zombies.length < 9) zombies.push({ x: Math.random()*800, y: -40, hp: 25 }); }
+setInterval(spawn, 1500);
+
+// Periodic random pickups (ammo/heal/shield) to keep gameplay dynamic
+function spawnRandomPickup(){
+    if(!gameActive || gameWon) return;
+    const r = Math.random();
+    let type = 'heal';
+    if(r < 0.2) type = 'heal';
+    else if(r < 0.35) type = 'shield';
+    else type = 'ammo';
+    const x = Math.random() * 760 + 20, y = Math.random() * 520 + 40;
+    if(type === 'ammo'){
+        const wid = (Math.random() < 0.6) ? 1 : (Math.random() < 0.9 ? 2 : 3);
+        const amt = (wid === 1) ? 15 : (wid === 2 ? 8 : 5);
+        drops.push({ x, y, type: 'ammo', weapon: wid, amount: amt });
+    } else {
+        drops.push({ x, y, type });
+    }
+}
+setInterval(spawnRandomPickup, 3000);
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+    // --- BACKGROUND MUSIC HANDLING ---
+    (function(){
+        const bgAudio = document.getElementById('bgAudio');
+        const bgPlay = document.getElementById('bgPlay');
+        const bgPause = document.getElementById('bgPause');
+
+        async function tryResumeAndPlay(){
+            try {
+                if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+                await bgAudio.play();
+                bgPlay.style.display = 'none'; bgPause.style.display = 'inline-block';
+            } catch (err) {
+                // Autoplay blocked: show Play button for user
+                bgPlay.style.display = 'inline-block'; bgPause.style.display = 'none';
+            }
+        }
+
+        bgPlay.onclick = tryResumeAndPlay;
+        bgPause.onclick = () => { bgAudio.pause(); bgPause.style.display = 'none'; bgPlay.style.display = 'inline-block'; };
+        // expose so other code (start button) can call it
+        window.tryResumeAndPlay = tryResumeAndPlay;
+
+        // Try once on first user interaction to increase chance of play on mobile
+        function onFirstInteraction(){ tryResumeAndPlay(); document.removeEventListener('click', onFirstInteraction); document.removeEventListener('touchstart', onFirstInteraction); }
+        document.addEventListener('click', onFirstInteraction, { once: true });
+        document.addEventListener('touchstart', onFirstInteraction, { once: true });
+
+        // If the game is won later, attempt to play the music (if user has interacted)
+        const watchWin = setInterval(() => { if (typeof gameWon !== 'undefined' && gameWon === true) { tryResumeAndPlay(); clearInterval(watchWin); } }, 400);
+    })();
+
+// --- MOBILE / TOUCH SUPPORT ---
+let touchMove = null;
+let touchFiringInterval = null;
+    let aimTouch = null; // { id: null, startX: 0, startY: 0 }
+// virtual joystick state
+let joystickActive = false;
+let joystickPointerId = null;
+let joystickVector = { x: 0, y: 0 };
+canvas.style.touchAction = 'none';
+
+// initialize joystick handlers
+(function initJoystick(){
+    const joystick = document.getElementById('joystick');
+    if(!joystick) return;
+    const base = joystick.querySelector('.joystick-base');
+    const thumb = joystick.querySelector('.joystick-thumb');
+    const maxDist = 40; // px thumb travel radius
+
+    function getCenterRect() { return base.getBoundingClientRect(); }
+
+    function start(e){
+        e.preventDefault();
+        joystickActive = true;
+        // store pointer/touch identifier for this joystick session
+        joystickPointerId = (e.pointerId !== undefined) ? e.pointerId : (e.identifier !== undefined ? e.identifier : (e.changedTouches && e.changedTouches[0] && e.changedTouches[0].identifier));
+        // process initial location
+        move(e);
+        try { base.setPointerCapture && base.setPointerCapture(joystickPointerId); } catch(err) {}
+    }
+
+    function move(e){
+        if(!joystickActive) return;
+        let clientX = null, clientY = null;
+        // PointerEvent path (preferred)
+        if(e.pointerId !== undefined) {
+            if(e.pointerId !== joystickPointerId) return; // ignore other pointers
+            clientX = e.clientX; clientY = e.clientY;
+        } else if(e.changedTouches) {
+            // find the touch matching our identifier
+            let t = null;
+            for(let i=0;i<e.changedTouches.length;i++){
+                if(e.changedTouches[i].identifier === joystickPointerId) { t = e.changedTouches[i]; break; }
+            }
+            if(!t) return; clientX = t.clientX; clientY = t.clientY;
+        } else if(e.clientX !== undefined) {
+            // synthetic call with a touch object (from earlier fallback usage)
+            clientX = e.clientX; clientY = e.clientY;
+        } else return;
+
+        const rect = getCenterRect();
+        let dx = clientX - (rect.left + rect.width/2);
+        let dy = clientY - (rect.top + rect.height/2);
+        // clamp
+        const dist = Math.hypot(dx, dy);
+        const cap = Math.min(maxDist, dist);
+        if(dist > 0){ dx = dx * (cap / dist); dy = dy * (cap / dist); }
+        thumb.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
+        joystickVector.x = dx / maxDist; joystickVector.y = dy / maxDist;
+    }
+
+    function end(e){
+        // only end if the pointer/touch that ended matches our joystick contact
+        if(e.pointerId !== undefined) {
+            if(e.pointerId !== joystickPointerId) return;
+        } else if(e.changedTouches) {
+            let found = false;
+            for(let i=0;i<e.changedTouches.length;i++){ if(e.changedTouches[i].identifier === joystickPointerId) { found = true; break; } }
+            if(!found) return;
+        } else if(e.identifier !== undefined) {
+            if(e.identifier !== joystickPointerId) return;
+        }
+
+        joystickActive = false; joystickPointerId = null;
+        thumb.style.transform = `translate(0px, 0px)`;
+        joystickVector.x = 0; joystickVector.y = 0;
+    }
+
+    base.addEventListener('pointerdown', start, { passive:false });
+    window.addEventListener('pointermove', move, { passive:false });
+    window.addEventListener('pointerup', end, { passive:false });
+    window.addEventListener('pointercancel', end, { passive:false });
+
+    // fallback for touch events if pointer events not available
+    base.addEventListener('touchstart', function(e){
+        // determine which touch started inside the base
+        for(let i=0;i<e.changedTouches.length;i++){
+            const t = e.changedTouches[i];
+            const rect = base.getBoundingClientRect();
+            if(t.clientX >= rect.left && t.clientX <= rect.right && t.clientY >= rect.top && t.clientY <= rect.bottom){
+                // wrap touch so our handlers can process it
+                start(t);
+                break;
+            }
+        }
+    }, { passive:false });
+
+    window.addEventListener('touchmove', function(e){
+        // forward matching touch to move
+        move(e);
+    }, { passive:false });
+
+    window.addEventListener('touchend', function(e){
+        end(e);
+    }, { passive:false });
+})();
+
+function resizeCanvas(){
+    const cw = Math.min(window.innerWidth * 0.98, 800);
+    const ch = Math.round(cw * 600 / 800);
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    const gc = document.getElementById('game-container');
+    if(gc){ gc.style.width = canvas.style.width; gc.style.height = canvas.style.height; }
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Touch controls directly on the canvas: left half = movement target, right half = aim/fire
+canvas.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const cx = t.clientX - r.left;
+        const x = (cx / r.width) * 800;
+        const y = ((t.clientY - r.top) / r.height) * 600;
+        if (cx < r.width / 2) {
+            // if joystick is active, it handles movement; otherwise use drag-to-move
+            if (!joystickActive) touchMove = { x, y };
+        } else { // Right side for aiming/shooting
+            if (!aimTouch) { // Only track the first finger down on the right side
+                aimTouch = { id: t.identifier, startX: t.clientX, startY: t.clientY };
+                if (touchFiringInterval) clearInterval(touchFiringInterval);
+                // Automatically fire while touch is held down
+                touchFiringInterval = setInterval(() => fire(true), 200);
+            }
+        }
+    }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', function(e) {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const cx = t.clientX - r.left;
+        const x = (cx / r.width) * 800;
+        const y = ((t.clientY - r.top) / r.height) * 600;
+
+        if (aimTouch && aimTouch.id === t.identifier) { // This is our aiming finger
+            const dx = t.clientX - aimTouch.startX;
+            const dy = t.clientY - aimTouch.startY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 10) { // Deadzone
+                mouse.x = player.x + (dx / dist) * 1000;
+                mouse.y = player.y + (dy / dist) * 1000;
+            }
+        } else if (cx < r.width / 2) { // This is a movement finger
+            if (!joystickActive) touchMove = { x, y };
+        }
+    }
+}, { passive: false });
+
+canvas.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (aimTouch && aimTouch.id === e.changedTouches[i].identifier) {
+            aimTouch = null;
+            if (touchFiringInterval) { clearInterval(touchFiringInterval); touchFiringInterval = null; }
+            break;
+        }
+    }
+    let foundMoveTouch = null;
+    const r = canvas.getBoundingClientRect();
+    for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        const cx = t.clientX - r.left;
+        if (cx < r.width / 2) {
+            foundMoveTouch = { x: (cx / r.width) * 800, y: ((t.clientY - r.top) / r.height) * 600 };
+            break;
+        }
+    }
+    if (foundMoveTouch && !joystickActive) touchMove = foundMoveTouch; else touchMove = null;
+}, { passive: false });
+
+// Buttons: attack and dash
+const dashBtn = document.getElementById('dashBtn');
+if(dashBtn){
+    dashBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); if(player && player.dash <= -5) player.dash = 15; playSfx(700, 'sine', 0.2, 0.05); }, {passive:false});
+}
+
+// Integrate touchMove into the movement logic in update()
+// Start control: only begin the main loop when user presses Start
+function startGame() {
+    const overlay = document.getElementById('start-overlay');
+    if (overlay) overlay.style.display = 'none';
+    if (window.tryResumeAndPlay) window.tryResumeAndPlay();
+    resetGame();
+    loop();
+}
+document.getElementById('startBtn').onclick = startGame;
+</script>
+</body>
+</html>
